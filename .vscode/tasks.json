@@ -1,0 +1,63 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run with IO",
+      "type": "shell",
+      "command": "node",
+      "args": [
+        "${file}",
+        "<",
+        "input.txt",
+        ">",
+        "output.txt"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "echo": false,
+        "reveal": "silent",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run with IO (Verbose)",
+      "type": "shell",
+      "command": "node",
+      "args": [
+        "${file}",
+        "<",
+        "input.txt",
+        ">",
+        "output.txt"
+      ],
+      "group": "build",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Test",
+      "type": "shell",
+      "command": "npx",
+      "args": [
+        "vitest",
+        "run",
+        "${file}"
+      ],
+      "group": "build",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

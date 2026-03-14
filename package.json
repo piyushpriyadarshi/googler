@@ -1,0 +1,22 @@
+{
+  "name": "interview-prep",
+  "version": "1.0.0",
+  "type": "module",
+
+  "imports": {
+    "#utils/*": "./utils/*",
+    "#ds/*": "./ds/*"
+  },
+  "scripts": {
+    "test": "vitest",
+    "test:run": "vitest run",
+    "rev": "node scripts/generate-revision.js",
+    "rev:due": "node scripts/generate-revision.js --due",
+    "rev:watch": "node scripts/generate-revision.js --watch",
+    "new": "node scripts/generate-revision.js new",
+    "cp": "node"
+  },
+  "devDependencies": {
+    "vitest": "^1.0.0"
+  }
+}

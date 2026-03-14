@@ -1,0 +1,11 @@
+{
+  "folders": [
+    {
+      "name": "googler",
+      "path": "$HOME/googler"
+    }
+  ],
+  "settings": {
+    "workbench.startupEditor": "none"
+  }
+}

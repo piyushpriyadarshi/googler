@@ -1,0 +1,17 @@
+{
+  // "editor.quickSuggestions": {
+  //   "other": false,
+  //   "comments": false,
+  //   "strings": false
+  // },
+  // "editor.suggestOnTriggerCharacters": false,
+  // "editor.wordBasedSuggestions": "off",
+  // "editor.parameterHints.enabled": false,
+  // "editor.hover.enabled": "off",
+  // "editor.inlineSuggest.enabled": false,
+  // "editor.minimap.enabled": false,
+  // "editor.folding": false,
+  // "editor.lightbulb.enabled": "off",
+  // "workbench.startupEditor": "none",
+  // "files.autoSave": "off",
+}
