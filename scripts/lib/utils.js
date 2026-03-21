@@ -12,7 +12,10 @@ export function relativePath(from, to) {
 export function formatDate(date) {
   if (!date) return null;
   const d = date instanceof Date ? date : new Date(date);
-  return d.toISOString().split('T')[0];
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function daysBetween(date1, date2) {

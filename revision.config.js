@@ -16,7 +16,7 @@ export default {
     'utils',
   ],
   
-  repoUrl: 'https://github.com/YOUR_USERNAME/googler/blob/main',
+  repoUrl: 'https://github.com/piyushpriyadarshi/googler/blob/main',
   
   spacedRepetition: {
     enabled: true,
@@ -26,6 +26,6 @@ export default {
   output: {
     perFolder: true,
     masterIndex: true,
-    masterFileName: 'REVISION.md',
+    masterFileName: 'README.md',
   },
 };

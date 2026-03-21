@@ -3,9 +3,11 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { spawn } from 'child_process';
+import readline from 'readline';
 import { walkDirectory, getFolderStructure, getAllProblems } from './lib/walker.js';
 import { getProblemsForReview, getReviewStatus } from './lib/spaced-repetition.js';
-import { generateFolderReadme, generateMasterIndex, writeReadme } from './lib/generator.js';
+import { generateFolderReadme, generateMasterIndex, writeReadme, generateDailyRevision } from './lib/generator.js';
 import { updateMetadata } from './lib/parser.js';
 import { formatDate, resolvePath } from './lib/utils.js';
 
@@ -47,6 +49,9 @@ function parseArgs(args) {
     link: null,
     difficulty: null,
     topic: null,
+    revise: false,
+    today: false,
+    skip: false,
   };
   
   for (let i = 0; i < args.length; i++) {
@@ -62,6 +67,12 @@ function parseArgs(args) {
       result.watch = true;
     } else if (arg === '--help' || arg === '-h') {
       result.help = true;
+    } else if (arg === 'revise') {
+      result.revise = true;
+    } else if (arg === 'today') {
+      result.today = true;
+    } else if (arg === '--skip' || arg === '-s') {
+      result.skip = true;
     } else if (arg === 'new') {
       result.new = true;
       result.problem = args[++i];
@@ -90,19 +101,23 @@ Usage: node scripts/generate-revision.js [options]
 
 Commands:
   new <problem> [link] [difficulty] [folder]   Create new problem file
+  today                                         Generate today's revision file
+  revise                                        Interactive revision session
 
 Options:
   --folder, -f <path>    Generate README for specific folder only
   --due, -d              Show problems due for review
   --mark-revised, -m <file>  Mark a file as revised today
+  --skip, -s             Skip opening editor in revise mode
   --watch, -w            Watch for file changes and regenerate
   --help, -h             Show this help message
 
 Examples:
-  npm run rev                           Generate all READMEs
-  npm run rev -- --due                  Show what's due for review
-  npm run rev -- new "Two Sum" https://leetcode.com/... easy ds/arrays
-  npm run rev -- -m ds/arrays/two-sum.js  Mark as revised
+  npm run revise:today                    Generate Revision_15March.md
+  npm run revise:it                       Interactive revision session
+  npm run rev                             Generate all READMEs
+  npm run rev -- --due                    Show what's due for review
+  npm run new -- "Two Sum" https://... easy ds/arrays
 `);
 }
 
@@ -263,6 +278,159 @@ function generateTemplate({ problem, link, difficulty, date, topic }) {
 `;
 }
 
+function askQuestion(rl, question) {
+  return new Promise(resolve => rl.question(question, resolve));
+}
+
+function openInEditor(filePath) {
+  const editor = process.env.EDITOR || process.env.VISUAL || 'code';
+  return new Promise((resolve, reject) => {
+    const proc = spawn(editor, [filePath], { stdio: 'inherit' });
+    proc.on('close', resolve);
+    proc.on('error', reject);
+  });
+}
+
+async function interactiveRevise(config, skipOpen = false) {
+  const problems = getAllProblems(ROOT, {
+    include: config.include,
+    exclude: config.exclude,
+  });
+  
+  const dueProblems = getProblemsForReview(problems, {
+    includeOverdue: true,
+    includeToday: true,
+    maxDays: 7,
+  });
+  
+  if (dueProblems.length === 0) {
+    console.log('\n  🎉 Nothing due for review! You\'re all caught up.\n');
+    return;
+  }
+  
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  
+  console.log(`\n  📚 ${dueProblems.length} problem${dueProblems.length > 1 ? 's' : ''} to revise\n`);
+  
+  let index = 0;
+  let revisedCount = 0;
+  let skippedCount = 0;
+  
+  while (index < dueProblems.length) {
+    const p = dueProblems[index];
+    const review = p.review;
+    const relative = path.relative(ROOT, p.filePath);
+    
+    console.log(`\n  ${'─'.repeat(50)}`);
+    console.log(`  📝 [${index + 1}/${dueProblems.length}] ${p.problem}`);
+    console.log(`     ${review.emoji} ${review.message}`);
+    console.log(`     📁 ${relative}`);
+    console.log(`     🏷️  ${p.topic?.join(', ') || 'No topic'}`);
+    console.log(`     📊 ${p.difficulty || 'Unknown'} | ${p.time || '?'} | ${p.space || '?'}`);
+    console.log();
+    
+    if (!skipOpen) {
+      const open = await askQuestion(rl, '  Open in editor? [Y/n/s/q] ');
+      
+      if (open.toLowerCase() === 'q') {
+        console.log('\n  👋 Quitting...\n');
+        break;
+      }
+      
+      if (open.toLowerCase() === 's') {
+        console.log('  ⏭️  Skipped');
+        skippedCount++;
+        index++;
+        continue;
+      }
+      
+      if (open.toLowerCase() !== 'n') {
+        console.log('  Opening...\n');
+        await openInEditor(p.filePath);
+      }
+    }
+    
+    const revised = await askQuestion(rl, '\n  Mark as revised? [Y/n/s] ');
+    
+    if (revised.toLowerCase() === 's') {
+      console.log('  ⏭️  Skipped');
+      skippedCount++;
+      index++;
+      continue;
+    }
+    
+    if (revised.toLowerCase() !== 'n') {
+      const today = formatDate(new Date());
+      updateMetadata(p.filePath, { revised: [today] });
+      console.log(`  ✅ Marked as revised on ${today}`);
+      revisedCount++;
+    }
+    
+    index++;
+  }
+  
+  rl.close();
+  
+  if (revisedCount > 0) {
+    console.log('\n  🔄 Regenerating READMEs...\n');
+    await generateAll(config);
+  }
+  
+  console.log(`\n  ${'═'.repeat(50)}`);
+  console.log(`  📊 Session Summary`);
+  console.log(`  ${'═'.repeat(50)}`);
+  console.log(`  ✅ Revised: ${revisedCount}`);
+  console.log(`  ⏭️  Skipped: ${skippedCount}`);
+  console.log(`  📋 Remaining: ${dueProblems.length - index}`);
+  console.log();
+}
+
+async function generateTodayRevision(config) {
+  const problems = getAllProblems(ROOT, {
+    include: config.include,
+    exclude: config.exclude,
+  });
+  
+  const dueProblems = getProblemsForReview(problems, {
+    includeOverdue: true,
+    includeToday: true,
+    maxDays: 7,
+  });
+  
+  if (dueProblems.length === 0) {
+    console.log('\n  🎉 Nothing due for review today!\n');
+    return;
+  }
+  
+  console.log(`\n  📅 Generating today's revision file...\n`);
+  console.log(`  Found ${dueProblems.length} problem${dueProblems.length > 1 ? 's' : ''} to revise\n`);
+  
+  const { content, fileName } = generateDailyRevision(dueProblems, ROOT, config);
+  const filePath = path.join(ROOT, fileName);
+  
+  fs.writeFileSync(filePath, content);
+  console.log(`  ✅ Created ${fileName}`);
+  
+  const today = formatDate(new Date());
+  for (const p of dueProblems) {
+    updateMetadata(p.filePath, { revised: [today] });
+  }
+  console.log(`  ✅ Marked ${dueProblems.length} problems as revised`);
+  
+  console.log(`\n  🔄 Regenerating READMEs...\n`);
+  await generateAll(config);
+  
+  console.log(`\n  ${'═'.repeat(50)}`);
+  console.log(`  📊 Summary`);
+  console.log(`  ${'═'.repeat(50)}`);
+  console.log(`  📄 File: ${fileName}`);
+  console.log(`  ✅ Revised: ${dueProblems.length} problems`);
+  console.log(`\n  Open with: code ${fileName}\n`);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   
@@ -275,6 +443,16 @@ async function main() {
   
   if (args.new) {
     createNewProblem(args, config);
+    return;
+  }
+  
+  if (args.today) {
+    await generateTodayRevision(config);
+    return;
+  }
+  
+  if (args.revise) {
+    await interactiveRevise(config, args.skip);
     return;
   }
   

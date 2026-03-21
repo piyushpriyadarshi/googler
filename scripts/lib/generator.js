@@ -240,3 +240,78 @@ export function writeReadme(filePath, content) {
   ensureDir(path.dirname(filePath));
   fs.writeFileSync(filePath, content);
 }
+
+export function generateDailyRevision(problems, rootDir, config) {
+  const { repoUrl } = config;
+  const today = new Date();
+  const dateStr = today.toLocaleDateString('en-US', { 
+    day: '2-digit', 
+    month: 'long',
+    year: 'numeric'
+  });
+  const fileDateStr = today.toLocaleDateString('en-US', { 
+    day: '2-digit', 
+    month: 'long'
+  }).replace(' ', '');
+  
+  const problemsWithReview = problems.map(p => ({
+    ...p,
+    review: getReviewStatus(p),
+  }));
+  
+  problemsWithReview.sort((a, b) => {
+    const urgencyOrder = { overdue: 0, today: 1, soon: 2, later: 3, unknown: 4 };
+    const urgencyDiff = (urgencyOrder[a.review.urgency] ?? 4) - (urgencyOrder[b.review.urgency] ?? 4);
+    if (urgencyDiff !== 0) return urgencyDiff;
+    return (a.date || '').localeCompare(b.date || '');
+  });
+  
+  const totalProblems = problemsWithReview.length;
+  const overdueCount = problemsWithReview.filter(p => p.review.urgency === 'overdue').length;
+  const todayCount = problemsWithReview.filter(p => p.review.urgency === 'today').length;
+  const soonCount = problemsWithReview.filter(p => p.review.urgency === 'soon').length;
+  
+  let md = `# 📅 Revision - ${dateStr}\n\n`;
+  
+  md += `> 📊 **${totalProblems} problem${totalProblems !== 1 ? 's' : ''}** to revise\n`;
+  md += `> 🔴 Overdue: ${overdueCount} | 🟠 Today: ${todayCount} | 🟡 Soon: ${soonCount}\n\n`;
+  
+  md += `---\n\n`;
+  
+  md += `## 📋 Quick Reference\n\n`;
+  md += `| # | Problem | Difficulty | Topic | Link |\n`;
+  md += `|---|---------|------------|-------|------|\n`;
+  
+  for (let i = 0; i < problemsWithReview.length; i++) {
+    const p = problemsWithReview[i];
+    const relative = relativePath(rootDir, p.filePath);
+    const fileUrl = repoUrl ? `${repoUrl}/${relative}` : null;
+    
+    const diffEmoji = getDifficultyEmoji(p.difficulty);
+    const topic = p.topic?.[0] || '-';
+    
+    let links = [];
+    if (p.link) {
+      links.push(`[Problem](${p.link})`);
+    }
+    if (fileUrl) {
+      links.push(`[Code](${fileUrl})`);
+    }
+    
+    md += `| ${i + 1} | ${p.problem} | ${diffEmoji} ${p.difficulty || '-'} | ${topic} | ${links.join(' · ')} |\n`;
+  }
+  
+  md += `\n---\n\n`;
+  
+  for (const p of problemsWithReview) {
+    md += generateProblemSection(p, rootDir, config);
+  }
+  
+  md += `---\n\n`;
+  md += `> ✅ All problems marked as revised on ${formatDate(today)}\n`;
+  
+  return {
+    content: md,
+    fileName: `Revision_${fileDateStr}.md`,
+  };
+}

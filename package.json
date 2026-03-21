@@ -2,7 +2,6 @@
   "name": "interview-prep",
   "version": "1.0.0",
   "type": "module",
-
   "imports": {
     "#utils/*": "./utils/*",
     "#ds/*": "./ds/*"
@@ -13,10 +12,17 @@
     "rev": "node scripts/generate-revision.js",
     "rev:due": "node scripts/generate-revision.js --due",
     "rev:watch": "node scripts/generate-revision.js --watch",
+    "revise": "node scripts/generate-revision.js today",
+    "revise:today": "node scripts/generate-revision.js today",
+    "revise:it": "node scripts/generate-revision.js revise",
+    "email": "node scripts/daily-email.js",
     "new": "node scripts/generate-revision.js new",
     "cp": "node"
   },
   "devDependencies": {
     "vitest": "^1.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^17.3.1"
   }
 }

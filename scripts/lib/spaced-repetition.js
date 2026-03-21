@@ -106,12 +106,20 @@ export function getReviewStats(problems) {
     soon: 0,
     later: 0,
     unscheduled: 0,
+    easy: 0,
+    medium: 0,
+    hard: 0,
   };
   
   for (const p of problems) {
     const review = getReviewStatus(p);
     stats.scheduled++;
     stats[review.urgency]++;
+    
+    const diff = (p.difficulty || '').toLowerCase();
+    if (diff === 'easy') stats.easy++;
+    else if (diff === 'medium') stats.medium++;
+    else if (diff === 'hard') stats.hard++;
   }
   
   return stats;

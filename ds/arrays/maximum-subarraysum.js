@@ -14,7 +14,7 @@ import { input } from "#utils/fio.js"
  * @constraints 1 ≤ nums.length ≤ 10^5 | -10^4 ≤ nums[i] ≤ 10^4
  * @intuition use kadane algo to do this in one pass
  * @solved true
- * @revised 2025-03-06, 2025-03-10
+ * @revised 2026-03-14
  */
 
 
